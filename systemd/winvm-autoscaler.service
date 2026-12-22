@@ -1,0 +1,13 @@
+[Unit]
+Description=winvm 24/7 hot resource autoscaler
+After=winvm.service
+
+[Service]
+Type=simple
+ExecStart=%h/.local/lib/winvm/winvm_autoscaler.py
+UMask=0077
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

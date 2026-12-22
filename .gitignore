@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+*.img
+*.ram
+*.vars
+*.rom
+*.state
+*.iso
+*.fd
+*.pem
+*.key
+vmkey*
+bridge-token*
+.env*
+data/
+snapshots/

@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+import base64
+import json
+import os
+import time
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+WINVM_DIR = Path.home() / ".local/share/winvm/data"
+TOKEN_FILE = WINVM_DIR / "bridge-token"
+BRIDGE_URL = "http://127.0.0.1:18901/run"
+POKE_FILE = Path(os.environ["XDG_RUNTIME_DIR"]) / "winvm/last_activity"
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def main():
+    args = sys.argv[1:]
+    if not args:
+        args = ["--help"]
+
+    # Wake autoscaler immediately (zero subprocess overhead)
+    try:
+        POKE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        POKE_FILE.write_text(str(time.time()))
+    except Exception:
+        pass
+
+    stream = "--winvm-stream-png" in args
+    local_png = None
+    send_args = []
+    is_screenshot = "screenshot" in args
+    for a in args:
+        if is_screenshot and (a.lower().endswith(".png") or a == "--winvm-stream-png") and local_png is None:
+            local_png = a
+            send_args.append("__WINVM_PNG__")
+        else:
+            send_args.append(a)
+
+    token = TOKEN_FILE.read_text().strip()
+    if len(token) != 64 or not all(c in "0123456789abcdef" for c in token):
+        sys.exit("Invalid bridge token")
+    payload = json.dumps({"args": send_args}).encode("utf-8")
+    req = urllib.request.Request(
+        BRIDGE_URL,
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect()).open(req, timeout=65) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", errors="replace")
+        sys.stderr.write(f"winvm-desktop bridge HTTP {e.code}: {body}\n")
+        sys.exit(1)
+    except Exception as e:
+        sys.stderr.write(f"winvm-desktop bridge unreachable ({BRIDGE_URL}): {e}\n")
+        sys.exit(1)
+
+    if stream and data.get("png_b64"):
+        sys.stdout.buffer.write(base64.b64decode(data["png_b64"], validate=True))
+    elif data.get("stdout"):
+        sys.stdout.write(data["stdout"])
+    if data.get("stderr"):
+        sys.stderr.write(data["stderr"])
+    if local_png and not stream and data.get("png_b64"):
+        Path(local_png).parent.mkdir(parents=True, exist_ok=True)
+        Path(local_png).write_bytes(base64.b64decode(data["png_b64"]))
+    sys.exit(int(data.get("exit_code", 0 if data.get("ok") else 1)))
+
+
+if __name__ == "__main__":
+    main()

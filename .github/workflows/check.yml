@@ -1,0 +1,17 @@
+name: Checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tests -v
+      - run: python3 -m py_compile winvm*.py winvm-desktop winvm-desktop-remote
+      - run: shellcheck tests/*.sh *.sh winvm-ssh winvm-tunnel
+      - shell: pwsh
+        run: |
+          foreach ($file in Get-ChildItem windows/*.ps1) {
+            $null = [scriptblock]::Create((Get-Content -Raw $file))
+          }

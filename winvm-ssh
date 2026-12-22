@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+set -euo pipefail
+exec ssh -p 2222 -o ConnectTimeout=5 -o HostKeyAlias=winvm -l "${WINVM_USER:?set WINVM_USER}" 127.0.0.1 "$@"

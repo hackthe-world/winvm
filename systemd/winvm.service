@@ -1,0 +1,16 @@
+[Unit]
+Description=Windows 11 KVM VM (direct QEMU with live snapshots)
+After=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=-%t/winvm/launch.env
+ExecStart=%h/.local/lib/winvm/launch-qemu.sh
+UMask=0077
+TimeoutStopSec=120
+CPUAccounting=yes
+MemoryAccounting=yes
+CPUQuota=800%
+
+[Install]
+WantedBy=default.target
